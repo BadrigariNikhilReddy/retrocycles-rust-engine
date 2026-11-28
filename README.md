@@ -22,6 +22,25 @@ integrated.
 - Built-in graphics, windowing, and audio: **Windows only**
 - Headless geometry, simulation, routing, replay, and networking: portable Rust
 
+## Why port Retrocycles to Rust?
+
+The project asks whether the Retrocycles engine can be reimplemented in Rust
+while preserving the original game's identity, mechanics, and experience.
+Rust offers native performance, memory safety without garbage collection,
+compile-time data-race prevention, and explicit interfaces that can make a
+complex real-time engine easier to test and maintain.
+
+The guiding principle is **replace the engine, not the game**. This is not an
+attempt to turn Retrocycles into an unrelated game or an engine demonstration.
+The long-term target is integration with the original gameplay, assets, menus,
+interface, and player experience wherever licensing and technical compatibility
+permit. Correctness and compatibility come before novelty.
+
+Rust is not assumed to be automatically faster. Simulation, collision,
+pathfinding, rendering, and multiplayer behavior must be established through
+implementation, regression tests, and controlled benchmarks. Read the full
+[project motivation and engineering goals](docs/project-goals.md).
+
 ## Implemented systems
 
 - Editable constrained arena geometry with stable wall IDs and revisions.

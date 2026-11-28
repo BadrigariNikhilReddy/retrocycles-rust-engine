@@ -12,6 +12,8 @@
   the size of the world's internal spatial-grid enum without changing its API.
 - Reconciled the verified test count: 32 unit tests, 19 integration tests, and
   one documentation test, for 52 total in both debug and release profiles.
+- Documented the project's Rust motivation, engineering goals, and the guiding
+  principle to replace the engine while preserving the original game.
 
 ## 0.4.0
 
