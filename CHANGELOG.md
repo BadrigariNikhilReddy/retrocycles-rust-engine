@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added explicit `RETROCYCLES_VSYNC` swap-interval control to the Windows
+  OpenGL backend and a profiling-only GPU completion primitive.
+- Documented the controlled Retrocycles performance comparison and published
+  its per-run frame summary.
+
 ## 0.4.0
 
 Experimental source release.

@@ -52,6 +52,7 @@ unsafe extern "system" {
     fn wglGetCurrentContext() -> Handle;
     fn wglMakeCurrent(dc: Handle, context: Handle) -> i32;
     fn wglDeleteContext(context: Handle) -> i32;
+    fn wglGetProcAddress(name: *const u8) -> *mut c_void;
     fn glGetError() -> u32;
     fn glViewport(x: i32, y: i32, w: i32, h: i32);
     fn glClearColor(r: f32, g: f32, b: f32, a: f32);
@@ -85,6 +86,7 @@ unsafe extern "system" {
         kind: u32,
         data: *const c_void,
     );
+    fn glFinish();
 }
 #[repr(C)]
 struct GdiStartup {
@@ -192,6 +194,11 @@ pub struct Graphics {
 }
 
 impl Graphics {
+    /// Block until submitted graphics work completes. Intended for profiling only.
+    pub fn finish_gpu(&self) {
+        let _ = self.make_current();
+        unsafe { glFinish() };
+    }
     /// Create a double-buffered graphics context. This sets the window's pixel format.
     ///
     /// # Safety
@@ -230,6 +237,19 @@ impl Graphics {
             glEnable(TEXTURE_2D);
             glEnable(0x0BE2); // Blending
             glBlendFunc(0x0302, 0x0303); // Source alpha, one minus source alpha
+            let vsync = std::env::var("RETROCYCLES_VSYNC")
+                .ok()
+                .is_some_and(|value| matches!(value.as_str(), "1" | "true" | "on"));
+            type SwapInterval = unsafe extern "system" fn(i32) -> i32;
+            let address = wglGetProcAddress(c"wglSwapIntervalEXT".as_ptr().cast());
+            if !address.is_null() {
+                let set_swap_interval: SwapInterval = std::mem::transmute(address);
+                if set_swap_interval(i32::from(vsync)) == 0 {
+                    return Err("Could not configure the OpenGL swap interval".into());
+                }
+            } else if vsync {
+                return Err("V-Sync was requested but WGL_EXT_swap_control is unavailable".into());
+            }
             Ok(Self {
                 hwnd,
                 dc,

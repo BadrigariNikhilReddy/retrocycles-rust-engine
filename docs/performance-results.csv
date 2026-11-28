@@ -1,0 +1,10 @@
+condition,run,frames,average_fps,median_frame_ms,one_percent_low_fps
+original,1,3600,59.9985,16.6660,51.9080
+original,2,3599,59.9815,16.6720,50.9082
+original,3,3599,59.9818,16.6680,51.0049
+rust_uncapped,1,32449,540.8752,0.9507,70.1127
+rust_uncapped,2,34971,582.9091,0.8769,65.7351
+rust_uncapped,3,33842,564.0392,0.9325,90.7316
+rust_vsync,1,3583,59.7245,16.6776,37.5108
+rust_vsync,2,3586,59.7721,16.6742,37.7696
+rust_vsync,3,3592,59.8726,16.6773,42.5104
