@@ -5,7 +5,7 @@ edition = "2024"
 description = "Reusable Rust engine systems for arena simulations"
 license = "GPL-2.0-or-later"
 readme = "README.md"
-repository = "https://github.com/BadrigariNikhilReddy/arena-engine"
+repository = "https://github.com/BadrigariNikhilReddy/retrocycles-rust-engine"
 
 [dependencies]
 spade = "=2.15.1"
