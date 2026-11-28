@@ -1,0 +1,30 @@
+name: Retrocycles compatibility difference
+description: Report behavior that differs from the pinned upstream engine
+title: "[Compatibility]: "
+labels: [compatibility]
+body:
+  - type: input
+    id: upstream
+    attributes:
+      label: Upstream revision and source location
+      placeholder: Commit and file/function
+    validations:
+      required: true
+  - type: textarea
+    id: fixture
+    attributes:
+      label: Minimal comparison fixture
+      description: Provide identical geometry, settings, inputs, and compiler details.
+    validations:
+      required: true
+  - type: textarea
+    id: difference
+    attributes:
+      label: Observed difference
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Raw evidence
+      description: Logs, output, or frame data; do not submit copyrighted assets.

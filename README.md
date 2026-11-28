@@ -1,115 +1,154 @@
-# Arena Engine
+# Retrocycles Rust Engine
 
-Arena Engine is a Rust library for fixed-tick arena simulations. Its geometry
-and half-edge search draw on the Retrocycles engine in Armagetron Advanced.
-Applications supply their own game rules, objects, controls, geometry, and
-scene data.
+[![CI](https://github.com/BadrigariNikhilReddy/retrocycles-rust-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/BadrigariNikhilReddy/retrocycles-rust-engine/actions/workflows/ci.yml)
+[![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue.svg)](LICENSE.txt)
 
-**0.4.0 is an experimental development release.** The Rust API can change as
-the remaining compatibility work progresses.
+Retrocycles Rust Engine (`arena-engine`) is an experimental Rust library for
+fixed-timestep arena simulations. It ports selected geometry and pathfinding
+behavior from the Retrocycles/Armagetron Advanced engine while providing
+reusable Rust APIs for editable arenas, collision queries, object simulation,
+input, replay, networking, resources, and a small Windows media backend.
 
-## Features
+This repository is **not a complete or independently playable Retrocycles
+replacement**. Game rules, menus, HUD, complete network compatibility, assets,
+and the original client application live outside this crate or remain to be
+integrated.
 
-- **Arena and collision.** Insert, replace, or remove walls by stable ID.
-  Edits update the triangulation and the collision index together. Swept
-  wall tests and ray casts report contact positions and fractions along the
-  movement and wall.
-- **Simulation and input.** A 120 Hz clock drives fixed ticks. Ordered input
-  processing preserves short taps. The world manages object updates,
-  interactions, deferred changes, and round events.
-- **Pathfinding.** Point routing crosses open triangle edges. Half-edge
-  routing supports per-object wall rules, clearance penalties, and steering
-  waypoints.
-- **Settings and assets.** Resolve files within a resource root, expand
-  configuration includes, apply typed settings, and load OBJ and MOD meshes.
-- **Replay and networking.** Record and replay tick inputs. Synchronize input
-  frames between two TCP peers using the Arena Engine protocol.
-- **Windows media.** The Win32 backend provides a window, OpenGL rendering,
-  texture loading, and WAV playback.
+## Status
+
+- Version: **0.4.0 experimental development release**
+- Rust edition: **2024**
+- API stability: **unstable; breaking changes are possible**
+- Built-in graphics, windowing, and audio: **Windows only**
+- Headless geometry, simulation, routing, replay, and networking: portable Rust
+
+## Implemented systems
+
+- Editable constrained arena geometry with stable wall IDs and revisions.
+- Spatially narrowed swept-wall collision and ray casting.
+- Original-style checked and unchecked half-edge intersections.
+- A 120 Hz tick clock, ordered digital input, object lifecycle, and interactions.
+- Point navigation plus experimental half-edge path search and steering offsets.
+- Configuration includes, typed settings, sandboxed resource lookup, and
+  OBJ/MOD model loading.
+- Tick-input replay and a bounded two-peer TCP input protocol.
+- Win32 windows, immediate-mode OpenGL drawing, texture loading, and WAV audio.
+
+## Experimental or incomplete
+
+- Mesh construction and movement do not yet reproduce every upstream edge case.
+- Navigation models point objects and can miss the globally shortest route.
+- TCP networking is engine-specific, not compatible with original servers.
+- Prediction, interpolation, reconciliation, menus, text rendering, and the
+  complete Retrocycles native compatibility layer are not implemented here.
+- The Windows renderer is a compatibility backend, not a modern batched renderer.
+
+See [architecture](docs/architecture.md), [compatibility status](docs/compatibility.md),
+and the [roadmap](ROADMAP.md) for subsystem-level detail.
 
 ## Architecture
 
-The repository contains one library crate, integration tests, and a headless
-example. The simulation and media modules are independent, so the headless
-example runs without textures, sound files, or a window.
+```text
+Application rules and UI
+          │
+          ├── input ── clock ── world/object lifecycle
+          │                        │
+          │                        └── dynamic grid ── collision
+          │                                      └── navigation / edge path
+          ├── config / settings / resources / meshes
+          ├── replay / TCP input synchronization
+          └── Windows window / OpenGL / WAV adapters
+```
 
-| Area | Modules |
-| --- | --- |
-| Geometry and collision | `coord`, `geometry`, `collision`, `legacy_edges`, `topology`, `dynamic_grid` |
-| Simulation and controls | `clock`, `input`, `world` |
-| Routing | `navigation`, `edge_path`, `waypoints` |
-| Settings and asset access | `config`, `settings`, `resource`, `mesh` |
-| Session data | `replay`, `net` |
-| Windows backend | `window`, `graphics`, `audio` |
+The application owns gameplay rules, movement policy, assets, and scene
+composition. The engine supplies deterministic primitives and explicit update
+boundaries; rendering frequency does not advance simulation by itself.
 
-[Architecture guide](docs/architecture.md)
+## Technical stack
 
-## Build and test
+- Stable Rust, edition 2024, with a committed `Cargo.lock`.
+- [`spade` 2.15.1](https://crates.io/crates/spade/2.15.1) for constrained
+  Delaunay triangulation.
+- Win32, WGL/OpenGL 1.x-style commands, GDI+, and MCI for optional Windows media.
+- No async runtime and no serialization framework.
 
-Install a current stable Rust toolchain using [rustup](https://rustup.rs/).
-The crate uses edition 2024 and requires a compiler supporting let chains.
-This release was verified with Rust 1.99.1 on 64-bit Windows with the MSVC
-linker and Windows SDK. Cargo fetches the dependencies recorded in
-`Cargo.lock`. On a fresh clone, allow access to crates.io.
+## Build
+
+Install the current stable Rust toolchain with [rustup](https://rustup.rs/),
+then run:
 
 ```sh
-cargo check --workspace --locked
-cargo test --workspace --locked
+git clone https://github.com/BadrigariNikhilReddy/retrocycles-rust-engine.git
+cd retrocycles-rust-engine
 cargo build --workspace --locked
-cargo build --workspace --release --locked
-cargo doc --workspace --no-deps --locked
-```
-
-The standalone Windows run passed **52 tests**, including the doctest. The
-parent development workspace passed 57 tests with the separate game
-application included. Seven half-edge fixtures also matched the original
-C++ search on a shared test mesh with an adapted sensor.
-
-## Use the library
-
-For another Cargo project, add the engine from a local checkout. Adjust
-the path relative to that project's manifest.
-
-```toml
-[dependencies]
-arena-engine = { path = "../arena-engine" }
-```
-
-The headless example creates a rectangular arena, spawns an object,
-advances the world until a wall stops the object, then removes the wall
-and checks that a route opens.
-
-```sh
 cargo run --locked --example headless
 ```
 
-[Headless example](examples/headless.rs)
+The Windows media modules require the Windows SDK and system OpenGL libraries.
+The headless example does not require game assets.
 
-## Roadmap
-
-- Match original mesh construction, movement, and collision traversal.
-- Add per-object network prediction, interpolation, and reconciliation.
-- Expand networking and media support.
-- Preserve the original menus and text rendering through integration.
-- Extend the native compatibility interface. The separate Retrocycles
-  integration has exercised two Rust intersection routines. Full engine
-  replacement remains in development.
-
-## Contributing
-
-Open a GitHub issue with steps to reproduce a bug, expected behavior, and
-your operating system and Rust version. For changes, open a pull request
-with the reasoning and the verification commands you ran. For a behavior
-comparison with Retrocycles, include the upstream revision and a small
-reproducible fixture. Run formatting and the locked tests before submitting.
+## Verification
 
 ```sh
 cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
+cargo test --release --workspace --locked
+cargo build --release --workspace --locked
+cargo doc --workspace --no-deps --locked
 ```
 
-## License
+Verified locally on 2026-11-28 with Rust 1.99.1:
 
-Arena Engine is distributed under GPL-2.0-or-later. Source attribution and
-dependency license information are listed in the notices.
-[GNU GPL version 2](LICENSE.txt) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+| Test group | Count | Result |
+| --- | ---: | --- |
+| Library unit tests | 32 | Passed in debug and release |
+| Integration: dynamic navigation | 6 | Passed in debug and release |
+| Integration: half-edge pathfinding | 7 | Passed in debug and release |
+| Integration: world objects | 6 | Passed in debug and release |
+| Documentation tests | 1 | Passed in debug and release |
+| **Workspace total** | **52** | **Passed in debug and release** |
+
+The original C++ differential fixtures are maintained in a separate development
+workspace and are not part of this repository's 52-test suite or CI. No C++
+comparison result is implied by a normal `cargo test` run. See
+[testing](docs/testing.md).
+
+## Performance
+
+A controlled 640×480, one-player/one-AI comparison used three 60-second runs
+per condition. The original client remained refresh-locked at 59.99 FPS. Rust
+with V-Sync matched presentation at 59.79 FPS; uncapped Rust averaged 562.61
+FPS for its currently simpler scene. Rust had worse V-Sync 1% lows, so the
+uncapped result must not be read as proof that the port is faster.
+
+The accidental fixed 60 FPS sleep existed in the separate game application,
+not this library, and has been removed there. This crate exposes explicit WGL
+swap-interval control through `RETROCYCLES_VSYNC`; simulation still advances
+only when the caller consumes fixed ticks. Full methodology and per-run
+summaries are in [the benchmark report](docs/performance-benchmark.md).
+
+## Known limitations and roadmap
+
+See [ROADMAP.md](ROADMAP.md). Highest-priority work is behavioral compatibility,
+native integration, networking parity, and measured frame-pacing/allocation
+improvements. Visual quality or gameplay correctness will not be traded for
+unverified micro-optimizations.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[development guide](docs/development.md). Bug reports should include a minimal
+fixture, expected behavior, platform, and Rust version. Compatibility changes
+should name the pinned upstream revision and include a regression test.
+
+## License and attribution
+
+The project is licensed under **GPL-2.0-or-later** because portions derive from
+GPL-covered Armagetron Advanced code. It cannot be relicensed as MIT without
+permission from all relevant copyright holders or a legally reviewed clean-room
+replacement. See [LICENSE.txt](LICENSE.txt) and
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Original game assets are not included in this repository. Dependency licensing
+and the pinned upstream reference are documented in the third-party notices.

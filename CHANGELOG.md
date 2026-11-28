@@ -6,6 +6,12 @@
   OpenGL backend and a profiling-only GPU completion primitive.
 - Documented the controlled Retrocycles performance comparison and published
   its per-run frame summary.
+- Added CI, contribution guidance, issue and pull-request templates, an explicit
+  roadmap, testing documentation, and a subsystem compatibility matrix.
+- Fixed strict Clippy findings in networking and settings dispatch, and reduced
+  the size of the world's internal spatial-grid enum without changing its API.
+- Reconciled the verified test count: 32 unit tests, 19 integration tests, and
+  one documentation test, for 52 total in both debug and release profiles.
 
 ## 0.4.0
 

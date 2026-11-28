@@ -138,17 +138,17 @@ impl Peer {
         if self.read_error.is_none() {
             self.read_error = self.read_inputs().err();
         }
-        if self.sent > 0 {
-            if let Some(remote) = self.remote.pop_front() {
-                let local = self.local.pop_front().expect("sent frame is queued");
-                self.sent -= 1;
-                let frames = if self.seat == 0 {
-                    [local, remote]
-                } else {
-                    [remote, local]
-                };
-                return Ok(Some(frames));
-            }
+        if self.sent > 0
+            && let Some(remote) = self.remote.pop_front()
+        {
+            let local = self.local.pop_front().expect("sent frame is queued");
+            self.sent -= 1;
+            let frames = if self.seat == 0 {
+                [local, remote]
+            } else {
+                [remote, local]
+            };
+            return Ok(Some(frames));
         }
         if let Some(error) = self.read_error.as_ref().or(self.write_error.as_ref()) {
             return Err(copy_error(error));

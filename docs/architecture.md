@@ -5,6 +5,33 @@ application supplies the arena geometry, objects, movement rules, control
 bindings, and scene data. A headless simulation can use the same world, input,
 and collision APIs as a Windows application.
 
+```mermaid
+flowchart TD
+    App[Application rules and UI] --> Input[Digital input]
+    App --> Clock[120 Hz tick clock]
+    Clock --> World[World and object lifecycle]
+    Input --> World
+    World --> Grid[Dynamic grid or static topology]
+    Grid --> Collision[Collision queries]
+    Grid --> Nav[Point and half-edge routing]
+    App --> Data[Config, settings, resources, meshes]
+    App --> Session[Replay and TCP input exchange]
+    App --> Media[Windows window, OpenGL, WAV]
+```
+
+| Subsystem | Primary interface | Direct dependencies | Status |
+| --- | --- | --- | --- |
+| Arena editing | `DynamicGrid`, `WallId` | Spade, collision index | Implemented; mesh parity remains experimental |
+| Collision | `WallProvider`, sweep/raycast functions | Coordinates, wall geometry | Implemented and regression-tested |
+| Simulation | `World`, `WorldObject`, `TickClock` | Arena snapshots, object callbacks | Implemented; application owns movement rules |
+| Input | `DigitalInput` | Standard collections | Implemented with ordered press events |
+| Routing | `find_path`, `find_edge_path` | Dynamic grid, waypoints | Experimental; point-body assumptions apply |
+| Configuration/resources | `ConfigProgram`, `SettingRegistry`, `ResourceRoot` | Filesystem | Implemented subset, not a full client pipeline |
+| Models | `Mesh` | Resource files | OBJ and indexed MOD implemented |
+| Replay | `ReplayReader`, `ReplayWriter` | Input frames | Implemented engine-specific format |
+| Networking | `Peer` | TCP, replay input frame | Implemented two-peer protocol; no upstream compatibility |
+| Rendering/audio | `Graphics`, `Window`, `WaveClip` | Win32, WGL, GDI+, MCI | Windows-only compatibility backend |
+
 ## Arenas, walls, and collision
 
 `Coord` stores a two-dimensional position. `WallSegment` stores two endpoints
@@ -112,6 +139,12 @@ meshes. The application supplies camera transforms and draw calls. `WaveClip`
 wraps Windows MCI WAV playback with operations to start from the beginning,
 stop, and check playing status. [Window](../src/window.rs) ·
 [Graphics](../src/graphics.rs) · [Audio](../src/audio.rs)
+
+`RETROCYCLES_VSYNC=1` requests a swap interval of one; unset, `0`, or any
+unrecognized value requests interval zero. Context creation fails when V-Sync
+is explicitly requested but `WGL_EXT_swap_control` is unavailable. The engine
+does not contain a render-loop FPS limiter or advance the simulation during
+`present`; applications implement optional frame pacing separately.
 
 ## Compatibility and roadmap
 

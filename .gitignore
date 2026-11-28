@@ -5,6 +5,9 @@
 *.pdb
 *.dmp
 *.profraw
+*.profdata
+/coverage/
+/criterion/
 
 # Editor and operating system files
 /.idea/

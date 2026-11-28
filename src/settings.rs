@@ -83,15 +83,15 @@ impl SettingRegistry {
                     continue;
                 }
             };
-            if let Some(callback) = entry.callback.as_mut() {
-                if let Err(message) = callback(&parsed) {
-                    errors.push(SettingError {
-                        name: key,
-                        value: directive.value.clone(),
-                        message,
-                    });
-                    continue;
-                }
+            if let Some(callback) = entry.callback.as_mut()
+                && let Err(message) = callback(&parsed)
+            {
+                errors.push(SettingError {
+                    name: key,
+                    value: directive.value.clone(),
+                    message,
+                });
+                continue;
             }
             entry.value = parsed;
         }

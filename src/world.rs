@@ -102,7 +102,7 @@ struct Entry {
 
 enum SpatialGrid {
     Static(GridTopology),
-    Dynamic(DynamicGrid),
+    Dynamic(Box<DynamicGrid>),
 }
 
 impl SpatialGrid {
@@ -115,7 +115,7 @@ impl SpatialGrid {
 
     fn dynamic(&self) -> Option<&DynamicGrid> {
         match self {
-            Self::Dynamic(grid) => Some(grid),
+            Self::Dynamic(grid) => Some(grid.as_ref()),
             Self::Static(_) => None,
         }
     }
@@ -289,7 +289,7 @@ impl World {
 
     /// Replace the world's spatial grid with an editable triangulation.
     pub fn set_dynamic_grid(&mut self, grid: Option<DynamicGrid>) {
-        self.grid = grid.map(SpatialGrid::Dynamic);
+        self.grid = grid.map(|grid| SpatialGrid::Dynamic(Box::new(grid)));
     }
 
     pub fn dynamic_grid(&self) -> Option<&DynamicGrid> {
@@ -300,7 +300,7 @@ impl World {
     /// current revision and must be queried again after an edit.
     pub fn dynamic_grid_mut(&mut self) -> Option<&mut DynamicGrid> {
         match self.grid.as_mut() {
-            Some(SpatialGrid::Dynamic(grid)) => Some(grid),
+            Some(SpatialGrid::Dynamic(grid)) => Some(grid.as_mut()),
             _ => None,
         }
     }
