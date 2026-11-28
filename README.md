@@ -63,7 +63,8 @@ implementation, regression tests, and controlled benchmarks. Read the full
 - The Windows renderer is a compatibility backend, not a modern batched renderer.
 
 See [architecture](docs/architecture.md), [compatibility status](docs/compatibility.md),
-and the [roadmap](ROADMAP.md) for subsystem-level detail.
+the [integration-gap report](docs/integration-gap-report.md), and the
+[roadmap](ROADMAP.md) for subsystem-level detail.
 
 ## Architecture
 
@@ -125,11 +126,12 @@ Verified locally on 2026-11-28 with Rust 1.99.1:
 | Integration: dynamic navigation | 6 | Passed in debug and release |
 | Integration: half-edge pathfinding | 7 | Passed in debug and release |
 | Integration: world objects | 6 | Passed in debug and release |
+| Native C ABI bridge | 4 | Passed in debug and release |
 | Documentation tests | 1 | Passed in debug and release |
-| **Workspace total** | **52** | **Passed in debug and release** |
+| **Workspace total** | **56** | **Passed in debug and release** |
 
 The original C++ differential fixtures are maintained in a separate development
-workspace and are not part of this repository's 52-test suite or CI. No C++
+workspace and are not part of this repository's 56-test suite or CI. No C++
 comparison result is implied by a normal `cargo test` run. See
 [testing](docs/testing.md).
 

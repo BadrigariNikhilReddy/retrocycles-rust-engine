@@ -1,0 +1,13 @@
+[package]
+name = "retrocycles-arena-bridge"
+version = "0.1.0"
+edition = "2024"
+description = "C ABI compatibility bridge between Retrocycles and Arena Engine"
+license = "GPL-2.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+arena-engine = { path = "../.." }

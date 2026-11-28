@@ -54,6 +54,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "retrocycles-arena-bridge"
+version = "0.1.0"
+dependencies = [
+ "arena-engine",
+]
+
+[[package]]
 name = "robust"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

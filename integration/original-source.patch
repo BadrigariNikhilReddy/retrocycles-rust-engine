@@ -1,0 +1,74 @@
+diff --git a/src/engine/arena_engine_bridge.h b/src/engine/arena_engine_bridge.h
+new file mode 100644
+index 0000000..ff9f033
+--- /dev/null
++++ b/src/engine/arena_engine_bridge.h
+@@ -0,0 +1,3 @@
++/* Arena Engine bridge declarations are maintained in the Rust repository. */
++#include "../../../integration/include/arena_engine_bridge.h"
++
+diff --git a/src/engine/eGrid.cpp b/src/engine/eGrid.cpp
+index 39efc33..18fe120 100644
+--- a/src/engine/eGrid.cpp
++++ b/src/engine/eGrid.cpp
+@@ -32,6 +32,12 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #include "eGrid.h"
+ #include "eTess2.h"
+ 
++#ifdef HAVE_ARENA_ENGINE_BRIDGE
++#include "arena_engine_bridge.h"
++#include <type_traits>
++static_assert(std::is_same<REAL, float>::value, "Arena Engine coordinates use float");
++#endif
++
+ #include "rTexture.h"
+ #include "tEventQueue.h"
+ #include "eTimer.h"
+@@ -2275,6 +2281,14 @@ eHalfEdge::eHalfEdge(ePoint *a, ePoint *b, eWall *w)
+ // does not allways lie within the two edges
+ eCoord eHalfEdge::IntersectWithCareless(const eHalfEdge *e2) const
+ {
++#ifdef HAVE_ARENA_ENGINE_BRIDGE
++    ArenaCoord hit;
++    arena_unchecked_half_edge_intersection(
++        {Point()->x, Point()->y}, {other->Point()->x, other->Point()->y},
++        {e2->Point()->x, e2->Point()->y}, {e2->other->Point()->x, e2->other->Point()->y},
++        &hit);
++    return eCoord(hit.x, hit.y);
++#else
+     eCoord vec  = *other->Point()     -     *Point();
+     eCoord e2vec= *e2->other->Point() - *e2->Point();
+     eCoord e2_t = *Point()     - *e2->Point();
+@@ -2295,12 +2309,24 @@ eCoord eHalfEdge::IntersectWithCareless(const eHalfEdge *e2) const
+             m1=m2=1;
+         return ((*Point() + *other->Point())*m2 + (*e2->Point() + *e2->other->Point())*m1)*(.5/(m1+m2));
+     }
++#endif
+ }
+ 
+ // the same, but with checks: if the two edges don't intersect,
+ // NULL is returned.
+ ePoint * eHalfEdge::IntersectWith(const eHalfEdge *e2) const
+ {
++#ifdef HAVE_ARENA_ENGINE_BRIDGE
++    ArenaCoord hit;
++    if (arena_checked_half_edge_intersection(
++        {Point()->x, Point()->y}, {other->Point()->x, other->Point()->y},
++        {e2->Point()->x, e2->Point()->y}, {e2->other->Point()->x, e2->other->Point()->y},
++        &hit))
++    {
++        return tNEW(ePoint) (eCoord(hit.x, hit.y));
++    }
++    return NULL;
++#else
+     eCoord vec  = *other->Point()     -     *Point();
+     eCoord e2vec= *e2->other->Point() - *e2->Point();
+     eCoord e2_t = *Point()     - *e2->Point();
+@@ -2319,6 +2345,7 @@ ePoint * eHalfEdge::IntersectWith(const eHalfEdge *e2) const
+ 
+     return tNEW(ePoint) (ret);
+ 
++#endif
+ }
+ 
+ // inserts an eEdge into the grid

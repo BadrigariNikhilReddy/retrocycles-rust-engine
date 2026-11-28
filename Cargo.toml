@@ -9,3 +9,7 @@ repository = "https://github.com/BadrigariNikhilReddy/retrocycles-rust-engine"
 
 [dependencies]
 spade = "=2.15.1"
+
+[workspace]
+members = ["integration/bridge"]
+resolver = "3"
