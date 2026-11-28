@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.4.0
+
+Experimental source release.
+
+- Edits, collision indexing, and walkable face connectivity share an arena
+  revision. Wall handles remain stable across unrelated edits.
+- Added directed half-edge pathfinding with object-specific passability,
+  travel cost, clearance, and traversable steering waypoints.
+- Included the original single-precision checked and unchecked intersection
+  routines used by the separate native bridge.
+- Included the fixed-tick world, input queue, replay format, TCP input exchange,
+  configuration, resource and mesh loaders, and Windows media backends.
+- Documented the standalone architecture and included the lockfile for
+  repeatable builds. The Windows suite passed 52 tests.
+
+Known limitations include differences in mesh construction and movement
+relative to the original engine, point routing without a body radius, the
+engine-specific TCP protocol, and Windows-only built-in graphics and
+audio. Per-object network prediction, menu and text rendering integration,
+and full replacement of the original engine remain in development.

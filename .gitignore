@@ -1,0 +1,30 @@
+# Rust build output and crash dumps
+/target/
+/debug/
+/release/
+*.pdb
+*.dmp
+*.profraw
+
+# Editor and operating system files
+/.idea/
+/.vscode/
+/.vs/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
+
+# Local configuration, credentials, and logs
+.env
+.env.*
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.tmp
+/.cargo/credentials
+/.cargo/credentials.toml
