@@ -42,9 +42,17 @@ def import_library(mingw, runtime, build, library):
     if archive.exists() and archive.stat().st_mtime_ns >= dll.stat().st_mtime_ns:
         return archive
     objdump = run(mingw / "objdump.exe", "-p", dll, stdout=subprocess.PIPE, text=True)
-    exports = re.findall(r"^\s*\[\s*\d+\]\s+(\w+)$", objdump.stdout, re.MULTILINE)
+    # Binutils versions format PE export-table rows differently.  Older
+    # objdump releases print only ``[ordinal] name`` while current releases
+    # may add address/ordinal columns before the final symbol name.
+    exports = re.findall(
+        r"^\s*\[\s*\d+\](?:\s+\S+)*\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
+        objdump.stdout,
+        re.MULTILINE,
+    )
     if not exports:
-        raise ValueError(f"No symbols in {dll}")
+        preview = "\n".join(objdump.stdout.splitlines()[-80:])
+        raise ValueError(f"No symbols in {dll}; objdump tail:\n{preview}")
     definition = build / f"{library}.def"
     write_if_changed(definition, "EXPORTS\n" + "\n".join(exports) + "\n")
     run(mingw / "dlltool.exe", "-d", definition, "-D", dll.name, "-l", archive, cwd=build)
