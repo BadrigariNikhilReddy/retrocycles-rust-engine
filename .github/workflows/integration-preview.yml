@@ -1,40 +1,212 @@
-name: Integration preview preparation
+name: Integration preview build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/integration-preview.yml
+      - integration/**
+      - src/**
+      - Cargo.toml
+      - Cargo.lock
 
 permissions:
   contents: read
 
 env:
   CARGO_TERM_COLOR: always
+  ORIGINAL_REVISION: c8489cf5cf43316ec04b55cddb2cfe5165e02ba3
+  CODEBLOCKS_REVISION: c633fa6599c888d92156648a882d76f3ca15b610
+  WINLIBS_REVISION: d03e20bf8973a6cbd1e0ecb47dd8333c5614b139
+  PACKAGE_NAME: Retrocycles-Rust-Integration-Preview-eca770e
 
 jobs:
-  bridge:
-    name: Build Win32 Rust bridge
+  package:
+    name: Build, package, and smoke-test Win32 preview
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
+          components: rustfmt, clippy
           targets: i686-pc-windows-gnu
+      - uses: msys2/setup-msys2@v2
+        with:
+          install: mingw-w64-i686-gcc
+          update: true
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace --locked
-      - run: cargo build -p retrocycles-arena-bridge --release --target i686-pc-windows-gnu --locked
+
+      - name: Verify Rust workspace
+        shell: pwsh
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+          cargo test --workspace --locked
+          cargo test --release --workspace --locked
+          cargo build --release --workspace --locked
+
+      - name: Fetch pinned original sources
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force upstream | Out-Null
+          git clone https://gitlab.com/armagetronad/armagetronad.git upstream/armagetronad
+          git -C upstream/armagetronad checkout --detach $env:ORIGINAL_REVISION
+          git clone https://gitlab.com/armagetronad/build_codeblocks.git upstream/build-codeblocks
+          git -C upstream/build-codeblocks checkout --detach $env:CODEBLOCKS_REVISION
+          git clone https://gitlab.com/armagetronad/winlibs.git upstream/winlibs
+          git -C upstream/winlibs checkout --detach $env:WINLIBS_REVISION
+
+      - name: Fetch audited Windows runtime and data
+        shell: pwsh
+        run: |
+          $url = 'https://phoenixnap.dl.sourceforge.net/project/armagetronad/stable/0.2.9.3.0/armagetronad-client-0.2.9.3.0.win32.zip'
+          curl.exe -L --fail --retry 4 --retry-delay 5 $url -o upstream/runtime.zip
+          $expected = 'e1245544a14a5db376459f07fe1ba78fa7928e60ce3939240847967333334357'
+          $actual = (Get-FileHash upstream/runtime.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "Runtime checksum mismatch: $actual" }
+          New-Item -ItemType Directory upstream/runtime | Out-Null
+          Expand-Archive upstream/runtime.zip -DestinationPath upstream/runtime
+
+      - name: Fetch corresponding third-party sources
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force upstream/third-party/extracted | Out-Null
+          $downloads = @{
+            'SDL-1.2.14.tar.gz' = 'https://www.libsdl.org/release/SDL-1.2.14.tar.gz'
+            'SDL_image-1.2.4.tar.gz' = 'https://www.libsdl.org/projects/SDL_image/release/SDL_image-1.2.4.tar.gz'
+            'SDL_mixer-1.2.6.tar.gz' = 'https://www.libsdl.org/projects/SDL_mixer/release/SDL_mixer-1.2.6.tar.gz'
+            'libiconv-1.9.1.tar.gz' = 'https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.9.1.tar.gz'
+            'libxml2-2.6.20.tar.gz' = 'https://download.gnome.org/sources/libxml2/2.6/libxml2-2.6.20.tar.gz'
+            'libpng-1.2.8.tar.gz' = 'https://github.com/pnggroup/libpng/archive/refs/tags/v1.2.8.tar.gz'
+            'zlib-1.2.3.tar.gz' = 'https://zlib.net/fossils/zlib-1.2.3.tar.gz'
+            'jpegsrc.v6b.tar.gz' = 'https://www.ijg.org/files/jpegsrc.v6b.tar.gz'
+          }
+          foreach ($item in $downloads.GetEnumerator()) {
+            $target = Join-Path upstream/third-party $item.Key
+            curl.exe -L --fail --retry 4 --retry-delay 5 $item.Value -o $target
+            tar -xzf $target -C upstream/third-party/extracted
+          }
+
+      - name: Apply and validate original-source integration
+        shell: pwsh
+        run: |
+          git -C upstream/armagetronad apply --check "$env:GITHUB_WORKSPACE/integration/original-source.patch"
+          git -C upstream/armagetronad apply "$env:GITHUB_WORKSPACE/integration/original-source.patch"
+          New-Item -ItemType Directory -Force upstream/armagetronad/integration/include | Out-Null
+          Copy-Item integration/include/arena_engine_bridge.h upstream/armagetronad/integration/include/
+
+      - name: Build Win32 Rust bridge
+        shell: pwsh
+        run: cargo build -p retrocycles-arena-bridge --release --target i686-pc-windows-gnu --locked
+
+      - name: Build integrated original client
+        shell: pwsh
+        run: |
+          $args = @(
+            '--source', 'upstream/armagetronad'
+            '--build', 'build/integrated-client'
+            '--codeblocks', 'upstream/build-codeblocks'
+            '--winlibs', 'upstream/winlibs'
+            '--runtime', 'upstream/runtime'
+            '--mingw', 'C:/msys64/mingw32/bin'
+            '--output', 'Retrocycles.exe'
+            '--overlay-source', 'upstream/armagetronad'
+            '--overlay', 'src/engine/eGrid.cpp'
+            '--define', 'HAVE_ARENA_ENGINE_BRIDGE=1'
+            '--cxx-flag=-msse2', '--cxx-flag=-mfpmath=sse'
+            '--link', 'target/i686-pc-windows-gnu/release/libretrocycles_arena_bridge.a'
+            '--link-flag=-lwinmm', '--link-flag=-lgdiplus', '--link-flag=-luserenv'
+            '--link-flag=-lws2_32', '--link-flag=-lntdll'
+          )
+          python integration/build_windows.py @args
+          if (-not (Test-Path build/integrated-client/Retrocycles.exe)) {
+            throw 'Integrated client was not produced'
+          }
+          $symbols = & C:/msys64/mingw32/bin/objdump.exe -t build/integrated-client/Retrocycles.exe
+          if ($symbols -notmatch 'arena_checked_half_edge_intersection' -or
+              $symbols -notmatch 'arena_unchecked_half_edge_intersection') {
+            throw 'Integrated client does not contain both Rust bridge symbols'
+          }
+
+      - name: Package binary and corresponding source
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          ./integration/package_windows_preview.ps1 `
+            -ClientExe build/integrated-client/Retrocycles.exe `
+            -RuntimeRoot upstream/runtime `
+            -OriginalSourceRoot upstream/armagetronad `
+            -WinlibsRoot upstream/winlibs `
+            -ThirdPartySourceRoot upstream/third-party/extracted `
+            -OutputDirectory dist
+          ./integration/package_source_preview.ps1 `
+            -ArenaEngineRoot . `
+            -OriginalSourceRoot upstream/armagetronad `
+            -CodeblocksRoot upstream/build-codeblocks `
+            -WinlibsRoot upstream/winlibs `
+            -ThirdPartyArchiveRoot upstream/third-party `
+            -OutputDirectory dist
+          $files = @(
+            "$env:PACKAGE_NAME-win32.zip"
+            "$env:PACKAGE_NAME-source.zip"
+          )
+          $sums = foreach ($file in $files) {
+            $hash = (Get-FileHash (Join-Path dist $file) -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $file"
+          }
+          [IO.File]::WriteAllLines(
+            (Join-Path $env:GITHUB_WORKSPACE 'dist/SHA256SUMS.txt'),
+            $sums,
+            [Text.UTF8Encoding]::new($false)
+          )
+
+      - name: Verify packages and independent launch
+        shell: pwsh
+        run: |
+          $dist = Join-Path $env:GITHUB_WORKSPACE 'dist'
+          foreach ($line in Get-Content (Join-Path $dist 'SHA256SUMS.txt')) {
+            $parts = $line -split '  ', 2
+            $actual = (Get-FileHash (Join-Path $dist $parts[1]) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $parts[0]) { throw "Release checksum mismatch: $($parts[1])" }
+          }
+          $test = Join-Path $env:RUNNER_TEMP 'retrocycles-clean-test'
+          New-Item -ItemType Directory -Force $test | Out-Null
+          Expand-Archive (Join-Path $dist "$env:PACKAGE_NAME-win32.zip") -DestinationPath $test
+          $package = Join-Path $test "$env:PACKAGE_NAME-win32"
+          $manifest = Join-Path $package 'MANIFEST-SHA256.txt'
+          foreach ($line in Get-Content $manifest) {
+            $parts = $line -split '  ', 2
+            $file = Join-Path $package $parts[1].Replace('/', '\')
+            $actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $parts[0]) { throw "Package manifest mismatch: $($parts[1])" }
+          }
+          $profile = Join-Path $env:RUNNER_TEMP 'retrocycles-profile'
+          New-Item -ItemType Directory -Force (Join-Path $profile 'var') | Out-Null
+          @('FIRST_USE 0', 'LANGUAGE_FIRST American\ English', 'LANGUAGE_SECOND American\ English') |
+            Set-Content -Encoding ascii (Join-Path $profile 'var/user.cfg')
+          $arguments = '--datadir "' + $package + '" --configdir "' +
+            (Join-Path $package 'config') + '" --userdatadir "' + $profile + '"'
+          $process = Start-Process -FilePath (Join-Path $package 'Retrocycles.exe') -ArgumentList $arguments -WorkingDirectory $package -PassThru
+          Start-Sleep -Seconds 12
+          $process.Refresh()
+          if ($process.HasExited) { throw "Game exited during smoke test: $($process.ExitCode)" }
+          if ($process.MainWindowTitle -ne 'Retrocycles') {
+            throw "Unexpected game window title: $($process.MainWindowTitle)"
+          }
+          if (-not $process.CloseMainWindow()) { throw 'Could not request a clean game shutdown' }
+          if (-not $process.WaitForExit(10000)) {
+            Stop-Process -Id $process.Id -Force
+            throw 'Game did not close after the smoke test'
+          }
+
       - uses: actions/upload-artifact@v4
         with:
-          name: retrocycles-rust-bridge-win32-${{ github.sha }}
+          name: retrocycles-integration-preview-${{ github.sha }}
           if-no-files-found: error
           retention-days: 14
           path: |
-            target/i686-pc-windows-gnu/release/libretrocycles_arena_bridge.a
-            integration/include/arena_engine_bridge.h
-            integration/original-source.patch
-            integration/build_windows.py
-            integration/BUILD-WINDOWS.md
-
-# This workflow intentionally does not publish a game ZIP or GitHub Release.
-# The full client build still needs a reproducible provisioner for the pinned
-# legacy 32-bit MinGW toolchain and the audited runtime/data inputs. Once those
-# inputs are produced from corresponding source, the packaging script can be
-# added as a second job and its ZIP retained as a workflow artifact.
+            dist/Retrocycles-Rust-Integration-Preview-eca770e-win32.zip
+            dist/Retrocycles-Rust-Integration-Preview-eca770e-source.zip
+            dist/SHA256SUMS.txt
