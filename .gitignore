@@ -29,5 +29,7 @@ Desktop.ini
 *.pfx
 *.log
 *.tmp
+__pycache__/
+*.py[cod]
 /.cargo/credentials
 /.cargo/credentials.toml

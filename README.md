@@ -107,6 +107,20 @@ cargo run --locked --example headless
 The Windows media modules require the Windows SDK and system OpenGL libraries.
 The headless example does not require game assets.
 
+### Integration preview installation
+
+The proposed Win32 integration preview is a separate packaged application, not
+the standalone `arena-engine` crate. When an approved preview release is
+available, Windows users will verify its checksum, extract the complete ZIP,
+and run `Retrocycles.exe`; Rust and Cargo are not required.
+
+The preview keeps the original C++ client and delegates only the checked and
+unchecked half-edge intersection operations to the statically linked Rust
+bridge. It is not a complete Rust engine replacement. See the
+[release-preparation audit](docs/release-preparation.md),
+[native integration instructions](integration/README.md), and
+[Windows build guide](integration/BUILD-WINDOWS.md).
+
 ## Verification
 
 ```sh

@@ -1,0 +1,40 @@
+name: Integration preview preparation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bridge:
+    name: Build Win32 Rust bridge
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+      - run: cargo build -p retrocycles-arena-bridge --release --target i686-pc-windows-gnu --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retrocycles-rust-bridge-win32-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            target/i686-pc-windows-gnu/release/libretrocycles_arena_bridge.a
+            integration/include/arena_engine_bridge.h
+            integration/original-source.patch
+            integration/build_windows.py
+            integration/BUILD-WINDOWS.md
+
+# This workflow intentionally does not publish a game ZIP or GitHub Release.
+# The full client build still needs a reproducible provisioner for the pinned
+# legacy 32-bit MinGW toolchain and the audited runtime/data inputs. Once those
+# inputs are produced from corresponding source, the packaging script can be
+# added as a second job and its ZIP retained as a workflow artifact.

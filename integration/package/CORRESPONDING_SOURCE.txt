@@ -1,0 +1,22 @@
+Corresponding source
+====================
+
+This binary is a modified GPL-covered Retrocycles / Armagetron Advanced client.
+The matching source release asset is:
+
+Retrocycles-Rust-Integration-Preview-eca770e-source.zip
+
+It contains:
+
+* Arena Engine and the Rust C ABI bridge at the release commit.
+* The complete pinned original client source at
+  c8489cf5cf43316ec04b55cddb2cfe5165e02ba3.
+* The original-client integration patch and public C header.
+* The Windows build script and build documentation.
+* Pinned Code::Blocks build metadata and Armagetron winlibs source.
+* Historical source archives corresponding to the redistributed runtime DLLs.
+
+Repository:
+https://github.com/BadrigariNikhilReddy/retrocycles-rust-engine
+
+The source asset and binary asset must be offered from the same GitHub Release.

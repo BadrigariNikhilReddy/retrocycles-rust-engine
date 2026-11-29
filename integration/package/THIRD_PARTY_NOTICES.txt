@@ -1,0 +1,36 @@
+Retrocycles Rust Integration Preview - third-party notices
+===========================================================
+
+Retrocycles / Armagetron Advanced
+---------------------------------
+The original client and game data are derived from Armagetron Advanced and are
+distributed under GNU GPL version 2 or, at the recipient's option, a later
+version. See licenses/GPL-2.0.txt and licenses/AUTHORS.txt.
+
+Arena Engine
+------------
+Arena Engine and the Retrocycles C ABI bridge are distributed under
+GPL-2.0-or-later. Source is available from:
+https://github.com/BadrigariNikhilReddy/retrocycles-rust-engine
+
+Native runtime libraries
+------------------------
+The Windows client dynamically loads these open-source runtime components:
+
+* SDL 1.2.14 - GNU LGPL 2.1-or-later
+* SDL_image 1.2.4 - GNU Library GPL 2-or-later
+* SDL_mixer 1.2.6 - GNU Library GPL 2-or-later
+* GNU libiconv 1.9.1 - GNU LGPL 2.1-or-later
+* libxml2 2.6.20 - MIT license
+* libpng 1.2.8 - libpng license
+* zlib 1.2.3 - zlib license
+* Independent JPEG Group library 6b - IJG license
+
+The runtime binaries in this preview match the tested Retrocycles installation;
+several also match the pinned Armagetron winlibs repository byte-for-byte:
+https://gitlab.com/armagetronad/winlibs
+
+The exact license texts shipped with the corresponding historical source
+versions are in the licenses directory. Corresponding source archives and the
+complete modified client source are supplied in the separately checksummed
+source release asset described by CORRESPONDING_SOURCE.txt.
