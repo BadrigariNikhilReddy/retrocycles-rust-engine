@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 
 def run(*args, **kwargs):
     print(f"Running: {' '.join(str(arg) for arg in args)}")
-    result = subprocess.run([str(arg) for arg in args], capture_output=True, text=True, **kwargs)
+    result = subprocess.run([str(arg) for arg in args], capture_output=True, **kwargs)
     print(f"  stdout: {result.stdout}")
     if result.stderr:
         print(f"  stderr: {result.stderr}")
