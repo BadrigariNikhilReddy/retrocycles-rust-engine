@@ -134,6 +134,7 @@ jobs:
             '--link', 'target/i686-pc-windows-gnu/release/libretrocycles_arena_bridge.a'
             '--link-flag=-lwinmm', '--link-flag=-lgdiplus', '--link-flag=-luserenv'
             '--link-flag=-lws2_32', '--link-flag=-lntdll'
+            '--link-flag=-static'
           )
           python integration/build_windows.py @args
           if (-not (Test-Path build/integrated-client/Retrocycles.exe)) {
