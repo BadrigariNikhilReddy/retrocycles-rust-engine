@@ -3,8 +3,8 @@
 import argparse
 import os
 from pathlib import Path
-import re
 import shutil
+import struct
 import subprocess
 import xml.etree.ElementTree as ET
 
@@ -52,95 +52,81 @@ REQUIRED_SYMBOLS = {
 }
 
 
-def validate_import_library(mingw, archive, library):
-    """Verify that the generated import library contains required symbols."""
-    required = REQUIRED_SYMBOLS.get(library, [])
-    if not required:
-        return
-    objdump = run(mingw / "objdump.exe", "-t", archive, stdout=subprocess.PIPE, text=True)
-    missing = []
-    for sym in required:
-        if sym not in objdump.stdout:
-            missing.append(sym)
-    if missing:
-        raise ValueError(f"Import library {archive.name} missing required symbols for {library}: {missing}")
+def validate_import_library(mingw, archive, exports):
+    """Check that the i386 archive exposes exactly the DLL's named imports."""
+    result = subprocess.run(
+        [mingw / "nm.exe", "-g", "--defined-only", archive],
+        check=True, capture_output=True, text=True,
+    )
+    symbols = {line.split()[-1][7:] for line in result.stdout.splitlines()
+               if len(line.split()) == 3 and line.split()[-1].startswith("__imp__")}
+    expected = set(exports)
+    if symbols != expected:
+        raise ValueError(f"{archive.name} export mismatch: "
+                         f"missing {sorted(expected - symbols)}, extra {sorted(symbols - expected)}")
+
+
+def pe_exports(path):
+    """Return the named exports from a PE32/PE32+ DLL."""
+    data = path.read_bytes()
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[pe:pe + 4] != b"PE\0\0":
+        raise ValueError(f"Not a PE image: {path}")
+    section_count = struct.unpack_from("<H", data, pe + 6)[0]
+    optional_size = struct.unpack_from("<H", data, pe + 20)[0]
+    optional = pe + 24
+    magic = struct.unpack_from("<H", data, optional)[0]
+    directory_offset = {0x10B: 96, 0x20B: 112}.get(magic)
+    if directory_offset is None:
+        raise ValueError(f"Unsupported PE optional header in {path}: {magic:#x}")
+    export_rva = struct.unpack_from("<I", data, optional + directory_offset)[0]
+    sections = []
+    section_table = optional + optional_size
+    for index in range(section_count):
+        entry = section_table + index * 40
+        virtual_size, virtual_address, raw_size, raw_offset = struct.unpack_from(
+            "<IIII", data, entry + 8
+        )
+        sections.append((virtual_address, max(virtual_size, raw_size), raw_offset))
+
+    def rva_offset(rva):
+        for virtual_address, size, raw_offset in sections:
+            if virtual_address <= rva < virtual_address + size:
+                return raw_offset + rva - virtual_address
+        raise ValueError(f"RVA {rva:#x} is outside all sections in {path}")
+
+    export_offset = rva_offset(export_rva)
+    number_of_names = struct.unpack_from("<I", data, export_offset + 24)[0]
+    address_of_names = struct.unpack_from("<I", data, export_offset + 32)[0]
+    names_offset = rva_offset(address_of_names)
+    exports = []
+    for index in range(number_of_names):
+        name_rva = struct.unpack_from("<I", data, names_offset + index * 4)[0]
+        name_offset = rva_offset(name_rva)
+        end = data.index(b"\0", name_offset)
+        exports.append(data[name_offset:end].decode("ascii"))
+    return exports
 
 
 def import_library(mingw, runtime, build, library):
     dll = runtime / (library + ".dll")
     archive = build / f"lib{library}.dll.a"
-    if archive.exists() and archive.stat().st_mtime_ns >= dll.stat().st_mtime_ns:
-        # Try to validate cached archive, if it fails force regeneration
+    definition = build / f"{library}.def"
+    exports = pe_exports(dll)
+    missing = sorted(set(REQUIRED_SYMBOLS[library]) - set(exports))
+    if missing:
+        raise ValueError(f"{dll.name} missing required exports: {missing}")
+    content = ("EXPORTS\n" + "\n".join(exports) + "\n").encode("ascii")
+    if (archive.exists() and definition.exists() and definition.read_bytes() == content
+            and archive.stat().st_mtime_ns >= dll.stat().st_mtime_ns):
         try:
-            validate_import_library(mingw, archive, library)
+            validate_import_library(mingw, archive, exports)
             return archive
         except ValueError:
-            # Cached archive is invalid, force regeneration
-            archive.unlink()
-    objdump = run(mingw / "objdump.exe", "-p", dll, stdout=subprocess.PIPE, text=True)
-    print(f"  objdump -p raw output for {library}:")
-    for line in objdump.stdout.splitlines():
-        print(f"  | {line}")
-    # Binutils versions format PE export-table rows differently.  Older
-    # objdump releases print only ``[ordinal] name`` while current releases
-    # may add address/ordinal columns before the final symbol name.
-    # Try multiple regex patterns to capture all export formats, in order of specificity.
-
-    # 1. Ordinal/Name Pointer Table format: [   0] SDL_AddTimer
-    exports = re.findall(
-        r"^\s*\[\s*\d+\]\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
-        objdump.stdout,
-        re.MULTILINE,
-    )
-    if not exports:
-        # 2. Export Address Table with +base format: [  1] +base[  17]  0011 SDL_ClearError
-        exports = re.findall(
-            r"^\s*\[\s*\d+\]\s+\S+\s+\S+\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
-            objdump.stdout,
-            re.MULTILINE,
-        )
-    if not exports:
-        # Try alternative objdump format: address ordinal name
-        exports = re.findall(
-            r"^\s*[0-9a-fA-F]+\s+\d+\s+\d+\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
-            objdump.stdout,
-            re.MULTILINE,
-        )
-    if not exports:
-        # Try another format: just the symbol name at end of line
-        exports = re.findall(
-            r"^\s*\S+\s+\S+\s+\S+\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
-            objdump.stdout,
-            re.MULTILINE,
-        )
-    # Fallback: extract all C-like identifiers from export table lines
-    # This handles formats like: [  1] +base[  17]  0011 SDL_ClearError
-    if not exports:
-        exports = re.findall(
-            r"^\s*\[\s*\d+\].*?\b([A-Za-z_][A-Za-z0-9_@$?]*)\b",
-            objdump.stdout,
-            re.MULTILINE,
-        )
-    # Even more fallback: match any line containing SDL_ or IMG_ or Mix_
-    if not exports:
-        exports = re.findall(
-            r"\b(SDL_[A-Za-z0-9_]+|IMG_[A-Za-z0-9_]+|Mix_[A-Za-z0-9_]+)\b",
-            objdump.stdout,
-        )
-    if not exports:
-        preview = "\n".join(objdump.stdout.splitlines()[-80:])
-        raise ValueError(f"No symbols in {dll}; objdump tail:\n{preview}")
-    # Deduplicate while preserving order
-    seen = set()
-    unique_exports = []
-    for sym in exports:
-        if sym not in seen:
-            seen.add(sym)
-            unique_exports.append(sym)
-    definition = build / f"{library}.def"
-    write_if_changed(definition, "EXPORTS\n" + "\n".join(unique_exports) + "\n")
-    run(mingw / "dlltool.exe", "-d", definition, "-D", dll.name, "-l", archive, cwd=build)
-    validate_import_library(mingw, archive, library)
+            pass
+    write_if_changed(definition, content)
+    run(mingw / "dlltool.exe", "-m", "i386", "-d", definition, "-D", dll.name, "-l", archive, cwd=build)
+    validate_import_library(mingw, archive, exports)
     return archive
 
 
