@@ -81,13 +81,15 @@ jobs:
             'libiconv-1.9.1.tar.gz' = 'https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.9.1.tar.gz'
             'libxml2-2.6.20.tar.gz' = 'https://download.gnome.org/sources/libxml2/2.6/libxml2-2.6.20.tar.gz'
             'libpng-1.2.8.tar.gz' = 'https://github.com/pnggroup/libpng/archive/refs/tags/v1.2.8.tar.gz'
-            'zlib-1.2.3.tar.gz' = 'https://zlib.net/fossils/zlib-1.2.3.tar.gz'
+            'zlib-1.2.3.tar.gz' = 'https://codeload.github.com/madler/zlib/tar.gz/refs/tags/v1.2.3'
             'jpegsrc.v6b.tar.gz' = 'https://www.ijg.org/files/jpegsrc.v6b.tar.gz'
           }
           foreach ($item in $downloads.GetEnumerator()) {
             $target = Join-Path upstream/third-party $item.Key
             curl.exe -L --fail --retry 4 --retry-delay 5 $item.Value -o $target
+            if ($LASTEXITCODE -ne 0) { throw "Download failed: $($item.Key)" }
             tar -xzf $target -C upstream/third-party/extracted
+            if ($LASTEXITCODE -ne 0) { throw "Extraction failed: $($item.Key)" }
           }
 
       - name: Apply and validate original-source integration
