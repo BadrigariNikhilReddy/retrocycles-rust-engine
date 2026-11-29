@@ -11,9 +11,10 @@ import xml.etree.ElementTree as ET
 
 def run(*args, **kwargs):
     print(f"Running: {' '.join(str(arg) for arg in args)}")
-    result = subprocess.run([str(arg) for arg in args], capture_output=True, **kwargs)
-    print(f"  stdout: {result.stdout}")
-    if result.stderr:
+    result = subprocess.run([str(arg) for arg in args], **kwargs)
+    if hasattr(result, 'stdout') and result.stdout:
+        print(f"  stdout: {result.stdout}")
+    if hasattr(result, 'stderr') and result.stderr:
         print(f"  stderr: {result.stderr}")
     if result.returncode != 0:
         print(f"  returncode: {result.returncode}")
@@ -49,7 +50,7 @@ def import_library(mingw, runtime, build, library):
     archive = build / f"lib{library}.dll.a"
     if archive.exists() and archive.stat().st_mtime_ns >= dll.stat().st_mtime_ns:
         return archive
-    objdump = run(mingw / "objdump.exe", "-p", dll, stdout=subprocess.PIPE, text=True)
+    objdump = run(mingw / "objdump.exe", "-p", dll, stdout=subprocess.PIPE, text=True, capture_output=True)
     # Binutils versions format PE export-table rows differently.  Older
     # objdump releases print only ``[ordinal] name`` while current releases
     # may add address/ordinal columns before the final symbol name.
@@ -77,7 +78,7 @@ def import_library(mingw, runtime, build, library):
         raise ValueError(f"No symbols in {dll}; objdump tail:\n{preview}")
     definition = build / f"{library}.def"
     write_if_changed(definition, "EXPORTS\n" + "\n".join(exports) + "\n")
-    run(mingw / "dlltool.exe", "-d", definition, "-D", dll.name, "-l", archive, cwd=build)
+    run(mingw / "dlltool.exe", "-d", definition, "-D", dll.name, "-l", archive, cwd=build, capture_output=True)
     return archive
 
 
