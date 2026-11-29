@@ -108,6 +108,9 @@ jobs:
           MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
         run: |
           $mingw = Join-Path $env:MSYS2_LOCATION 'mingw32/bin'
+          # GCC and its helper programs load MinGW runtime DLLs from this
+          # directory even when the compiler itself is invoked by full path.
+          $env:PATH = "$mingw;$env:PATH"
           foreach ($tool in 'gcc.exe', 'g++.exe', 'windres.exe', 'objdump.exe', 'dlltool.exe', 'ninja.exe') {
             if (-not (Test-Path (Join-Path $mingw $tool))) {
               throw "Required MSYS2 tool is missing: $tool in $mingw"
