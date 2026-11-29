@@ -179,6 +179,8 @@ jobs:
 
       - name: Verify packages and independent launch
         shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
         run: |
           $dist = Join-Path $env:GITHUB_WORKSPACE 'dist'
           foreach ($line in Get-Content (Join-Path $dist 'SHA256SUMS.txt')) {
@@ -198,7 +200,16 @@ jobs:
             if ($actual -ne $parts[0]) { throw "Package manifest mismatch: $($parts[1])" }
           }
           $profile = Join-Path $env:RUNNER_TEMP 'retrocycles-profile'
+          ./integration/test_windows_pe.ps1 -Package $package -Objdump (Join-Path $env:MSYS2_LOCATION 'mingw32/bin/objdump.exe') -Runtime upstream/runtime
           ./integration/test_windows_launch.ps1 -Package $package -Profile $profile
+
+      - name: Retain failed package for loader diagnosis
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unverified-win32-loader-diagnostics-${{ github.sha }}
+          retention-days: 3
+          path: dist/*-win32.zip
 
       - uses: actions/upload-artifact@v4
         with:
