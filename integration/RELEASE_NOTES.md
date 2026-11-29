@@ -10,12 +10,16 @@ or engine replacement.
 
 ## Installation
 
-1. Download the Win32 ZIP and `SHA256SUMS.txt` from this release.
-2. Verify the ZIP's SHA-256 checksum.
-3. Extract the entire directory.
-4. Run `Retrocycles.exe` from the extracted directory.
+Download `Retrocycles-Setup.exe`, compare its SHA-256 to `SHA256SUMS.txt`,
+and run the installer. Administrator access is required for installation.
+Start Retrocycles from the Desktop or Start Menu. Uninstall it through
+Windows Settings → Apps.
 
-No Rust toolchain or development environment is required.
+For portable use, verify the Windows ZIP checksum, extract the entire ZIP
+into a new directory, and run `Retrocycles.exe` from that directory.
+
+Requires Windows capable of running Win32 applications and an OpenGL-capable
+graphics driver. No Rust toolchain or development environment is required.
 
 ## Included
 

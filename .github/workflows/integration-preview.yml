@@ -165,7 +165,25 @@ jobs:
             -WinlibsRoot upstream/winlibs `
             -ThirdPartyArchiveRoot upstream/third-party `
             -OutputDirectory dist
+
+      - name: Build installer from portable ZIP and record checksums
+        shell: pwsh
+        run: |
+          $dist = Join-Path $env:GITHUB_WORKSPACE 'dist'
+          $payload = Join-Path $env:RUNNER_TEMP 'installer payload'
+          Expand-Archive -LiteralPath (Join-Path $dist "$env:PACKAGE_NAME-win32.zip") -DestinationPath $payload
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          & $iscc "/DPackagePath=$(Join-Path $payload "$env:PACKAGE_NAME-win32")" "/DOutputPath=$dist" integration/Retrocycles.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed' }
+          $installer = Get-Item -LiteralPath (Join-Path $dist 'Retrocycles-Setup.exe')
+          if ($installer.Length -lt 1MB) { throw "Unexpected installer size: $($installer.Length)" }
+          Write-Host "Installer size: $($installer.Length) bytes"
           $files = @(
+            'Retrocycles-Setup.exe'
             "$env:PACKAGE_NAME-win32.zip"
             "$env:PACKAGE_NAME-source.zip"
           )
@@ -207,6 +225,12 @@ jobs:
           ./integration/test_windows_pe.ps1 -Package $package -Objdump (Join-Path $env:MSYS2_LOCATION 'mingw32/bin/objdump.exe') -Runtime upstream/runtime
           ./integration/test_windows_launch.ps1 -Package $package -Profile $profile
 
+      - name: Verify silent installation and uninstallation
+        shell: pwsh
+        run: |
+          $manifest = Join-Path $env:RUNNER_TEMP "retrocycles-clean-test/$env:PACKAGE_NAME-win32/MANIFEST-SHA256.txt"
+          ./integration/test_windows_installer.ps1 -Installer dist/Retrocycles-Setup.exe -Manifest $manifest
+
       - name: Retain failed package for loader diagnosis
         if: failure()
         uses: actions/upload-artifact@v4
@@ -221,6 +245,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: |
+            dist/Retrocycles-Setup.exe
             dist/Retrocycles-Rust-Integration-Preview-eca770e-win32.zip
             dist/Retrocycles-Rust-Integration-Preview-eca770e-source.zip
             dist/SHA256SUMS.txt
