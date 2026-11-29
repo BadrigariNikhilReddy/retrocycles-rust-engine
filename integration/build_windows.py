@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 
 
 def run(*args, **kwargs):
+    print(f"Running: {' '.join(str(arg) for arg in args)}")
     return subprocess.run([str(arg) for arg in args], check=True, **kwargs)
 
 
@@ -204,6 +205,11 @@ def build_project(args):
     inputs = " ".join(objects + [quote_ninja_path(lib) for lib in libs])
     generated_ninja.extend([f"build {output}: link {inputs}", f"default {output}"])
     write_if_changed(build / "build.ninja", "\n".join(generated_ninja) + "\n")
+    # Print the ninja file for debugging
+    print("=== BUILD.NINJA ===")
+    with open(build / "build.ninja", "r") as f:
+        print(f.read())
+    print("=== END BUILD.NINJA ===")
     run(args.ninja, "-j", args.jobs, cwd=build)
 
 
