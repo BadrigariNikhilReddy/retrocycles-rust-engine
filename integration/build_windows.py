@@ -51,6 +51,20 @@ def import_library(mingw, runtime, build, library):
         re.MULTILINE,
     )
     if not exports:
+        # Try alternative objdump format: address ordinal name
+        exports = re.findall(
+            r"^\s*[0-9a-fA-F]+\s+\d+\s+\d+\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
+            objdump.stdout,
+            re.MULTILINE,
+        )
+    if not exports:
+        # Try another format: just the symbol name at end of line
+        exports = re.findall(
+            r"^\s*\S+\s+\S+\s+\S+\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
+            objdump.stdout,
+            re.MULTILINE,
+        )
+    if not exports:
         preview = "\n".join(objdump.stdout.splitlines()[-80:])
         raise ValueError(f"No symbols in {dll}; objdump tail:\n{preview}")
     definition = build / f"{library}.def"
