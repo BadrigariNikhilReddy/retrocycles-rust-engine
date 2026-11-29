@@ -45,10 +45,32 @@ def rebrand_header(origin, target, substitutions):
     write_if_changed(target, content)
 
 
+REQUIRED_SYMBOLS = {
+    "SDL": ["SDL_Init", "SDL_Quit", "SDL_PollEvent", "SDL_GetError", "SDL_CreateRGBSurface", "SDL_GetAppState", "SDL_ListModes", "SDL_GetKeyName", "SDL_PumpEvents", "SDL_strlcpy", "SDL_strlcat", "SDL_SetModuleHandle", "SDL_getenv", "SDL_Quit"],
+    "SDL_image": ["IMG_Load", "IMG_InvertAlpha"],
+    "SDL_mixer": ["Mix_PlayingMusic", "Mix_FadeOutMusic"],
+}
+
+
+def validate_import_library(mingw, archive, library):
+    """Verify that the generated import library contains required symbols."""
+    required = REQUIRED_SYMBOLS.get(library, [])
+    if not required:
+        return
+    objdump = run(mingw / "objdump.exe", "-t", archive, stdout=subprocess.PIPE, text=True)
+    missing = []
+    for sym in required:
+        if sym not in objdump.stdout:
+            missing.append(sym)
+    if missing:
+        raise ValueError(f"Import library {archive.name} missing required symbols for {library}: {missing}")
+
+
 def import_library(mingw, runtime, build, library):
     dll = runtime / (library + ".dll")
     archive = build / f"lib{library}.dll.a"
     if archive.exists() and archive.stat().st_mtime_ns >= dll.stat().st_mtime_ns:
+        validate_import_library(mingw, archive, library)
         return archive
     objdump = run(mingw / "objdump.exe", "-p", dll, stdout=subprocess.PIPE, text=True)
     # Binutils versions format PE export-table rows differently.  Older
@@ -73,12 +95,27 @@ def import_library(mingw, runtime, build, library):
             objdump.stdout,
             re.MULTILINE,
         )
+    # Fallback: extract all C-like identifiers from export table lines
+    if not exports:
+        exports = re.findall(
+            r"^\s*\[\s*\d+\].*?\b([A-Za-z_][A-Za-z0-9_@$?]*)\b",
+            objdump.stdout,
+            re.MULTILINE,
+        )
     if not exports:
         preview = "\n".join(objdump.stdout.splitlines()[-80:])
         raise ValueError(f"No symbols in {dll}; objdump tail:\n{preview}")
+    # Deduplicate while preserving order
+    seen = set()
+    unique_exports = []
+    for sym in exports:
+        if sym not in seen:
+            seen.add(sym)
+            unique_exports.append(sym)
     definition = build / f"{library}.def"
-    write_if_changed(definition, "EXPORTS\n" + "\n".join(exports) + "\n")
+    write_if_changed(definition, "EXPORTS\n" + "\n".join(unique_exports) + "\n")
     run(mingw / "dlltool.exe", "-d", definition, "-D", dll.name, "-l", archive, cwd=build)
+    validate_import_library(mingw, archive, library)
     return archive
 
 
