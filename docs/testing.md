@@ -1,7 +1,8 @@
 # Testing and verification
 
-The repository contains one library crate. `cargo test --workspace` therefore
-covers the crate, three integration-test binaries, and one documentation test.
+The repository contains the arena-engine library crate and the
+retrocycles-arena-bridge library crate. `cargo test --workspace` therefore
+covers both crates, three integration-test binaries, and one documentation test.
 
 | Target | Kind | Tests |
 | --- | --- | ---: |
@@ -9,8 +10,9 @@ covers the crate, three integration-test binaries, and one documentation test.
 | `tests/dynamic_navigation.rs` | Dynamic-grid/navigation integration | 6 |
 | `tests/edge_path.rs` | Half-edge routing integration | 7 |
 | `tests/world_objects.rs` | World lifecycle integration | 6 |
+| `integration/bridge/src/lib.rs` | Native C ABI bridge tests | 4 |
 | `collision::first_wall_intersection` example | Documentation test | 1 |
-| **Total** |  | **52** |
+| **Total** |  | **56** |
 
 Run both optimization profiles because floating-point and unsafe platform code
 can behave differently after optimization:
@@ -31,5 +33,5 @@ cargo doc --workspace --no-deps --locked
 
 The separate development workspace contains C++ comparison tools and full-game
 tests. They are not shipped here, are not run by this repository's CI, and must
-not be included in the 52-test count. When a comparison is published, record
+not be included in the 56-test count. When a comparison is published, record
 the upstream commit, compiler, fixture, and exact command.

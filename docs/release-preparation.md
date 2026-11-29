@@ -91,9 +91,11 @@ contain the pinned original client and third-party corresponding sources.
   screen without using the development asset directory.
 - Clean-machine/VM test: not complete. Windows Sandbox and Hyper-V are not
   available in the current environment.
-- GitHub Actions full-client reproduction: not complete. The workflow builds
-  and uploads the Win32 Rust bridge and build inputs, but does not yet reproduce
-  the legacy C++ executable or audited runtime/data bundle.
+- GitHub Actions full-client reproduction: the workflow at
+  `.github/workflows/integration-preview.yml` successfully builds the Win32
+  Rust bridge and constructs the integrated original client with the Rust link.
+  Packaging, smoke testing, and artifact upload steps remain to be verified
+  in the CI environment.
 
 ## Publication gate
 
