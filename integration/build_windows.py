@@ -76,6 +76,7 @@ def import_library(mingw, runtime, build, library):
     # Binutils versions format PE export-table rows differently.  Older
     # objdump releases print only ``[ordinal] name`` while current releases
     # may add address/ordinal columns before the final symbol name.
+    # Try multiple regex patterns to capture all export formats.
     exports = re.findall(
         r"^\s*\[\s*\d+\](?:\s+\S+)*\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
         objdump.stdout,
@@ -96,11 +97,18 @@ def import_library(mingw, runtime, build, library):
             re.MULTILINE,
         )
     # Fallback: extract all C-like identifiers from export table lines
+    # This handles formats like: [  1] +base[  17]  0011 SDL_ClearError
     if not exports:
         exports = re.findall(
             r"^\s*\[\s*\d+\].*?\b([A-Za-z_][A-Za-z0-9_@$?]*)\b",
             objdump.stdout,
             re.MULTILINE,
+        )
+    # Even more fallback: match any line containing SDL_ or IMG_ or Mix_
+    if not exports:
+        exports = re.findall(
+            r"\b(SDL_[A-Za-z0-9_]+|IMG_[A-Za-z0-9_]+|Mix_[A-Za-z0-9_]+)\b",
+            objdump.stdout,
         )
     if not exports:
         preview = "\n".join(objdump.stdout.splitlines()[-80:])
