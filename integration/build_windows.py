@@ -11,7 +11,14 @@ import xml.etree.ElementTree as ET
 
 def run(*args, **kwargs):
     print(f"Running: {' '.join(str(arg) for arg in args)}")
-    return subprocess.run([str(arg) for arg in args], check=True, **kwargs)
+    result = subprocess.run([str(arg) for arg in args], capture_output=True, text=True, **kwargs)
+    print(f"  stdout: {result.stdout}")
+    if result.stderr:
+        print(f"  stderr: {result.stderr}")
+    if result.returncode != 0:
+        print(f"  returncode: {result.returncode}")
+        raise subprocess.CalledProcessError(result.returncode, args, result.stdout, result.stderr)
+    return result
 
 
 def write_if_changed(path, content):
