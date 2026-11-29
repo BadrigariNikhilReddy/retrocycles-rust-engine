@@ -156,6 +156,7 @@ jobs:
             -OriginalSourceRoot upstream/armagetronad `
             -WinlibsRoot upstream/winlibs `
             -ThirdPartySourceRoot upstream/third-party/extracted `
+            -BuildRevision $env:GITHUB_SHA `
             -OutputDirectory dist
           ./integration/package_source_preview.ps1 `
             -ArenaEngineRoot . `
@@ -190,6 +191,8 @@ jobs:
             if ($actual -ne $parts[0]) { throw "Release checksum mismatch: $($parts[1])" }
           }
           $test = Join-Path $env:RUNNER_TEMP 'retrocycles-clean-test'
+          python integration/verify_windows_zip.py (Join-Path $dist "$env:PACKAGE_NAME-win32.zip") "$env:PACKAGE_NAME-win32" $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP validation failed' }
           New-Item -ItemType Directory -Force $test | Out-Null
           Expand-Archive (Join-Path $dist "$env:PACKAGE_NAME-win32.zip") -DestinationPath $test
           $package = Join-Path $test "$env:PACKAGE_NAME-win32"

@@ -1,7 +1,9 @@
 Retrocycles Rust Integration Preview
 ====================================
 
-Launch Retrocycles.exe from this directory.
+Extract the entire inner Windows ZIP into a new folder before launching
+Retrocycles.exe. The language and config folders must be beside the executable.
+In PowerShell, use Expand-Archive -LiteralPath <Windows ZIP> -DestinationPath <new folder>.
 
 This package contains the original Retrocycles client with a limited Arena
 Engine Rust integration. The executable delegates the checked and unchecked
@@ -24,8 +26,8 @@ Source and build information
 Arena Engine repository:
 https://github.com/BadrigariNikhilReddy/retrocycles-rust-engine
 
-Arena Engine integration commit:
-eca770ec50e2299c64b2528f70f7bf2c8909dd4d
+Arena Engine build commit:
+@BUILD_REVISION@
 
 Original source repository:
 https://gitlab.com/armagetronad/armagetronad

@@ -18,6 +18,9 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $OutputDirectory,
 
+    [ValidatePattern('^[0-9a-f]{40}$')]
+    [string] $BuildRevision = (git -C $PSScriptRoot rev-parse HEAD),
+
     [string] $PackageName = 'Retrocycles-Rust-Integration-Preview-eca770e-win32'
 )
 
@@ -91,7 +94,9 @@ if (Test-Path -LiteralPath $installedTitle) {
 }
 Copy-Item -LiteralPath (Join-Path $source 'textures\title.jpg') -Destination (Join-Path $stage 'textures\title.jpg') -Force
 
-Copy-Item -LiteralPath (Join-Path $templateRoot 'README.txt') -Destination $stage
+$readme = Get-Content -LiteralPath (Join-Path $templateRoot 'README.txt') -Raw
+$readme.Replace('@BUILD_REVISION@', $BuildRevision) |
+    Set-Content -LiteralPath (Join-Path $stage 'README.txt') -Encoding utf8 -NoNewline
 Copy-Item -LiteralPath (Join-Path $templateRoot 'THIRD_PARTY_NOTICES.txt') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $templateRoot 'CORRESPONDING_SOURCE.txt') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $source 'COPYING.txt') -Destination (Join-Path $stage 'licenses\GPL-2.0.txt')
@@ -114,7 +119,7 @@ $pngNotice = $pngLines[137..219]
 )
 
 $manifestPath = Join-Path $stage 'MANIFEST-SHA256.txt'
-$manifest = Get-ChildItem -LiteralPath $stage -Recurse -File |
+$manifest = Get-ChildItem -LiteralPath $stage -Recurse -File -Force |
     Where-Object { $_.FullName -ne $manifestPath } |
     Sort-Object FullName |
     ForEach-Object {
@@ -124,7 +129,7 @@ $manifest = Get-ChildItem -LiteralPath $stage -Recurse -File |
     }
 [System.IO.File]::WriteAllLines($manifestPath, $manifest, [System.Text.UTF8Encoding]::new($false))
 
-Compress-Archive -LiteralPath $stage -DestinationPath $zip -CompressionLevel Optimal
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
 
 [PSCustomObject]@{
     PackageDirectory = $stage
