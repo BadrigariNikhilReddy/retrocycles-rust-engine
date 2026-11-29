@@ -70,8 +70,13 @@ def import_library(mingw, runtime, build, library):
     dll = runtime / (library + ".dll")
     archive = build / f"lib{library}.dll.a"
     if archive.exists() and archive.stat().st_mtime_ns >= dll.stat().st_mtime_ns:
-        validate_import_library(mingw, archive, library)
-        return archive
+        # Try to validate cached archive, if it fails force regeneration
+        try:
+            validate_import_library(mingw, archive, library)
+            return archive
+        except ValueError:
+            # Cached archive is invalid, force regeneration
+            archive.unlink()
     objdump = run(mingw / "objdump.exe", "-p", dll, stdout=subprocess.PIPE, text=True)
     # Binutils versions format PE export-table rows differently.  Older
     # objdump releases print only ``[ordinal] name`` while current releases
