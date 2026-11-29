@@ -33,8 +33,9 @@ jobs:
           components: rustfmt, clippy
           targets: i686-pc-windows-gnu
       - uses: msys2/setup-msys2@v2
+        id: msys2
         with:
-          install: mingw-w64-i686-gcc
+          install: mingw-w64-i686-gcc mingw-w64-i686-ninja
           update: true
       - uses: Swatinem/rust-cache@v2
 
@@ -103,14 +104,23 @@ jobs:
 
       - name: Build integrated original client
         shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
         run: |
+          $mingw = Join-Path $env:MSYS2_LOCATION 'mingw32/bin'
+          foreach ($tool in 'gcc.exe', 'g++.exe', 'windres.exe', 'objdump.exe', 'dlltool.exe', 'ninja.exe') {
+            if (-not (Test-Path (Join-Path $mingw $tool))) {
+              throw "Required MSYS2 tool is missing: $tool in $mingw"
+            }
+          }
           $args = @(
             '--source', 'upstream/armagetronad'
             '--build', 'build/integrated-client'
             '--codeblocks', 'upstream/build-codeblocks'
             '--winlibs', 'upstream/winlibs'
             '--runtime', 'upstream/runtime'
-            '--mingw', 'C:/msys64/mingw32/bin'
+            '--mingw', $mingw
+            '--ninja', (Join-Path $mingw 'ninja.exe')
             '--output', 'Retrocycles.exe'
             '--overlay-source', 'upstream/armagetronad'
             '--overlay', 'src/engine/eGrid.cpp'
@@ -124,7 +134,7 @@ jobs:
           if (-not (Test-Path build/integrated-client/Retrocycles.exe)) {
             throw 'Integrated client was not produced'
           }
-          $symbols = & C:/msys64/mingw32/bin/objdump.exe -t build/integrated-client/Retrocycles.exe
+          $symbols = & (Join-Path $mingw 'objdump.exe') -t build/integrated-client/Retrocycles.exe
           if ($symbols -notmatch 'arena_checked_half_edge_intersection' -or
               $symbols -notmatch 'arena_unchecked_half_edge_intersection') {
             throw 'Integrated client does not contain both Rust bridge symbols'
