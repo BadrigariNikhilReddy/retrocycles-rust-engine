@@ -137,7 +137,7 @@ jobs:
           if (-not (Test-Path build/integrated-client/Retrocycles.exe)) {
             throw 'Integrated client was not produced'
           }
-          $symbols = & (Join-Path $mingw 'objdump.exe') -t build/integrated-client/Retrocycles.exe
+          $symbols = (& (Join-Path $mingw 'objdump.exe') -t build/integrated-client/Retrocycles.exe) -join "`n"
           if ($symbols -notmatch 'arena_checked_half_edge_intersection' -or
               $symbols -notmatch 'arena_unchecked_half_edge_intersection') {
             throw 'Integrated client does not contain both Rust bridge symbols'
