@@ -30,6 +30,8 @@ patch from the workspace root.
 $patch = (Resolve-Path 'integration/original-source.patch').Path
 git -C work/armagetron-source worktree add --detach ../retrocycles-engine-integration c8489cf5cf43316ec04b55cddb2cfe5165e02ba3
 git -C work/retrocycles-engine-integration apply $patch
+New-Item -ItemType Directory -Force 'work/retrocycles-engine-integration/integration/include' | Out-Null
+Copy-Item -LiteralPath 'integration/include/arena_engine_bridge.h' -Destination 'work/retrocycles-engine-integration/integration/include/'
 ```
 
 ```powershell
@@ -53,6 +55,12 @@ $buildArgs = @(
 )
 python integration/build_windows.py @buildArgs
 ```
+
+For a rebuild from the proposed GitHub Release assets, extract the binary ZIP
+and use its top-level directory as `--runtime`. It contains the audited x86 DLLs
+needed to create the SDL import libraries. The original executable in that
+directory is only an output/reference binary and is not used as compiler input.
+The packaged data directories may also be used for the subsequent launch test.
 
 The build writes `Retrocycles-Rust.exe` in
 `work/retrocycles-windows-build/baseline`. For the supplied launcher, stage
