@@ -78,15 +78,27 @@ def import_library(mingw, runtime, build, library):
             # Cached archive is invalid, force regeneration
             archive.unlink()
     objdump = run(mingw / "objdump.exe", "-p", dll, stdout=subprocess.PIPE, text=True)
+    print(f"  objdump -p raw output for {library}:")
+    for line in objdump.stdout.splitlines():
+        print(f"  | {line}")
     # Binutils versions format PE export-table rows differently.  Older
     # objdump releases print only ``[ordinal] name`` while current releases
     # may add address/ordinal columns before the final symbol name.
-    # Try multiple regex patterns to capture all export formats.
+    # Try multiple regex patterns to capture all export formats, in order of specificity.
+
+    # 1. Ordinal/Name Pointer Table format: [   0] SDL_AddTimer
     exports = re.findall(
-        r"^\s*\[\s*\d+\](?:\s+\S+)*\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
+        r"^\s*\[\s*\d+\]\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
         objdump.stdout,
         re.MULTILINE,
     )
+    if not exports:
+        # 2. Export Address Table with +base format: [  1] +base[  17]  0011 SDL_ClearError
+        exports = re.findall(
+            r"^\s*\[\s*\d+\]\s+\S+\s+\S+\s+([A-Za-z_][A-Za-z0-9_@$?]*)\s*$",
+            objdump.stdout,
+            re.MULTILINE,
+        )
     if not exports:
         # Try alternative objdump format: address ordinal name
         exports = re.findall(
