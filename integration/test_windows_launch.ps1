@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $Package = (Resolve-Path -LiteralPath $Package).Path
 New-Item -ItemType Directory -Force (Join-Path $Profile 'var') | Out-Null
 $Profile = (Resolve-Path -LiteralPath $Profile).Path
-@('FIRST_USE 0', 'LANGUAGE_FIRST American\ English', 'LANGUAGE_SECOND American\ English') |
+@('FIRST_USE 0', 'FULLSCREEN 0', 'SOUND_QUALITY 0', 'LANGUAGE_FIRST American\ English', 'LANGUAGE_SECOND American\ English') |
     Set-Content -Encoding ascii (Join-Path $Profile 'var/user.cfg')
 $arguments = '--datadir "' + $Package + '" --configdir "' +
     (Join-Path $Package 'config') + '" --userdatadir "' + $Profile + '"'
@@ -15,7 +15,7 @@ $stdout = Join-Path $Package 'stdout.txt'
 $session = (Get-Process -Id $PID).SessionId
 $interactive = ($session -ne 0) -and [Environment]::UserInteractive
 Write-Host "Smoke test runner session=$session interactive=$interactive"
-$process = Start-Process -FilePath (Join-Path $Package 'Retrocycles.exe') -ArgumentList $arguments -WorkingDirectory $Package -PassThru
+$process = Start-Process -FilePath (Join-Path $Package 'Retrocycles.exe') -ArgumentList $arguments -WorkingDirectory $Package -Environment @{ SDL_AUDIODRIVER = 'dummy' } -PassThru
 try {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
