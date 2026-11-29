@@ -196,23 +196,7 @@ jobs:
             if ($actual -ne $parts[0]) { throw "Package manifest mismatch: $($parts[1])" }
           }
           $profile = Join-Path $env:RUNNER_TEMP 'retrocycles-profile'
-          New-Item -ItemType Directory -Force (Join-Path $profile 'var') | Out-Null
-          @('FIRST_USE 0', 'LANGUAGE_FIRST American\ English', 'LANGUAGE_SECOND American\ English') |
-            Set-Content -Encoding ascii (Join-Path $profile 'var/user.cfg')
-          $arguments = '--datadir "' + $package + '" --configdir "' +
-            (Join-Path $package 'config') + '" --userdatadir "' + $profile + '"'
-          $process = Start-Process -FilePath (Join-Path $package 'Retrocycles.exe') -ArgumentList $arguments -WorkingDirectory $package -PassThru
-          Start-Sleep -Seconds 12
-          $process.Refresh()
-          if ($process.HasExited) { throw "Game exited during smoke test: $($process.ExitCode)" }
-          if ($process.MainWindowTitle -ne 'Retrocycles') {
-            throw "Unexpected game window title: $($process.MainWindowTitle)"
-          }
-          if (-not $process.CloseMainWindow()) { throw 'Could not request a clean game shutdown' }
-          if (-not $process.WaitForExit(10000)) {
-            Stop-Process -Id $process.Id -Force
-            throw 'Game did not close after the smoke test'
-          }
+          ./integration/test_windows_launch.ps1 -Package $package -Profile $profile
 
       - uses: actions/upload-artifact@v4
         with:
