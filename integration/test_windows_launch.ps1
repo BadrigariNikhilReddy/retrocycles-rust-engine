@@ -7,15 +7,31 @@ $ErrorActionPreference = 'Stop'
 $Package = (Resolve-Path -LiteralPath $Package).Path
 New-Item -ItemType Directory -Force (Join-Path $Profile 'var') | Out-Null
 $Profile = (Resolve-Path -LiteralPath $Profile).Path
-@('FIRST_USE 0', 'FULLSCREEN 0', 'SOUND_QUALITY 0', 'LANGUAGE_FIRST American\ English', 'LANGUAGE_SECOND American\ English') |
+$languageRoot = Join-Path $Package 'language'
+$languageIndex = Join-Path $languageRoot 'languages.txt'
+$selectedLanguage = 'British English'
+$registered = foreach ($line in Get-Content -LiteralPath $languageIndex) {
+    if ($line -match '^\s*include\s+(\S+)\s*$') {
+        $name = $Matches[1]
+        $file = Join-Path $languageRoot $name
+        if ($name -eq 'custom.txt' -and !(Test-Path -LiteralPath $file)) { continue }
+        $declaration = Get-Content -LiteralPath $file |
+            Where-Object { $_ -match '^\s*language\s+' } | Select-Object -First 1
+        if ($declaration) { $declaration -replace '^\s*language\s+', '' }
+    }
+}
+if ($registered -cnotcontains $selectedLanguage -or
+    !(Test-Path -LiteralPath (Join-Path $languageRoot 'english_base.txt') -PathType Leaf)) {
+    throw "The extracted package cannot resolve $selectedLanguage and its base strings"
+}
+@('FIRST_USE 0', 'FULLSCREEN 0', 'SOUND_QUALITY 0', "LANGUAGE_FIRST $selectedLanguage", "LANGUAGE_SECOND $selectedLanguage") |
     Set-Content -Encoding ascii (Join-Path $Profile 'var/user.cfg')
-$arguments = '--datadir "' + $Package + '" --configdir "' +
-    (Join-Path $Package 'config') + '" --userdatadir "' + $Profile + '"'
+$arguments = '--userdatadir "' + $Profile + '"'
 $stdout = Join-Path $Package 'stdout.txt'
 $session = (Get-Process -Id $PID).SessionId
 $interactive = ($session -ne 0) -and [Environment]::UserInteractive
 Write-Host "Smoke test runner session=$session interactive=$interactive"
-$process = Start-Process -FilePath (Join-Path $Package 'Retrocycles.exe') -ArgumentList $arguments -WorkingDirectory $Package -Environment @{ SDL_AUDIODRIVER = 'dummy' } -PassThru
+$process = Start-Process -FilePath (Join-Path $Package 'Retrocycles.exe') -ArgumentList $arguments -WorkingDirectory $Profile -Environment @{ SDL_AUDIODRIVER = 'dummy' } -PassThru
 try {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {

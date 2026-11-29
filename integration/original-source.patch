@@ -149,3 +149,21 @@ index 39efc33..18fe120 100644
  }
  
  // inserts an eEdge into the grid
+diff --git a/src/tools/tDirectories.cpp b/src/tools/tDirectories.cpp
+--- a/src/tools/tDirectories.cpp
++++ b/src/tools/tDirectories.cpp
+@@ -1290,6 +1290,14 @@
+         char const * bestGuess = BINDIR "/" PROGNAME;
+ #endif// binreloc
+ #else // win32
++        char modulePath[32768];
++        DWORD moduleLength = GetModuleFileNameA(NULL, modulePath, sizeof(modulePath));
++        if (moduleLength != 0 && moduleLength < sizeof(modulePath))
++        {
++            path_ = modulePath;
++            return;
++        }
++
+         char const * bestGuess = "./" PROGNAME;
+ #endif// win32
+ 
