@@ -45,7 +45,14 @@ try {
     if (!$registered -or $registered.UninstallString -notlike "*$uninstall*") { throw 'Uninstaller registration is missing or incorrect' }
     & "$PSScriptRoot/test_windows_launch.ps1" -Package $install -Profile (Join-Path $root 'Separate Profile')
 } finally {
-    if (Test-Path -LiteralPath $uninstall) { Invoke-Setup $uninstall $silent }
+    if (Test-Path -LiteralPath $uninstall) {
+        Invoke-Setup $uninstall $silent
+        # Inno removes its original uninstaller from a temporary process.
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        while ((Test-Path -LiteralPath $uninstall) -and [DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 250
+        }
+    }
 }
 foreach ($line in $manifestLines) {
     $relative = ($line -split '  ', 2)[1]
